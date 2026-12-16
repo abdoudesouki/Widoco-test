@@ -44,6 +44,7 @@ jobs:
             -rewriteAll \
             -webVowl \
             -noPlaceHolderText \
+            -oops \
             -uniteSections
 
       # 4. Prepare GitHub Pages
