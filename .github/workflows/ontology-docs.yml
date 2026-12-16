@@ -1,91 +1,75 @@
-image: ruby:3.2-bookworm
+name: Generate VIVO Ontology Documentation (WIDOCO)
 
-stages:
-  - deploy
+permissions:
+  contents: write
 
-variables:
-  WIDOCO_VERSION: "1.4.25"
-  DIR: "temporary-widoco-dir"
-
-pages:
-  stage: deploy
-
-  rules:
-    # Automatically regenerate documentation when the ontology changes
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      changes:
-        - vivo.owl
-        - .gitlab-ci.yml
-
-    # Allow manually triggered pipelines
-    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'
-
-    - when: never
-
-  script:
-    # ----------------------------------
-    # 1. Prepare environment
-    # ----------------------------------
-    - echo "Preparing WIDOCO environment..."
-
-    - rm -rf docs "$DIR"
-    - mkdir -p docs "$DIR"
-
-    - apt-get update
-    - apt-get install -y --no-install-recommends default-jdk wget
-
-    # ----------------------------------
-    # 2. Download WIDOCO
-    # ----------------------------------
-    - echo "Downloading WIDOCO $WIDOCO_VERSION..."
-
-    - wget https://github.com/dgarijo/Widoco/releases/download/v$WIDOCO_VERSION/widoco-$WIDOCO_VERSION-jar-with-dependencies_JDK-11.jar -O widoco.jar
-
-    # ----------------------------------
-    # 3. Generate ontology documentation
-    # ----------------------------------
-    - echo "Generating VIVO ontology documentation..."
-
-    - java -Xmx6G -Djava.io.tmpdir=/tmp -jar widoco.jar
-      -ontFile vivo.owl
-      -outFolder "$DIR"
-      -lang en
-      -rewriteAll
-      -webVowl
-      -noPlaceHolderText
-      -uniteSections
-
-    # ----------------------------------
-    # 4. Prepare GitLab Pages
-    # ----------------------------------
-    - echo "Preparing GitLab Pages..."
-
-    - cp -r "$DIR"/* docs/
-
-    - mv docs/index-en.html docs/index.html
-
-    - touch docs/.nojekyll
-
-    # ----------------------------------
-    # 5. Display generated files
-    # ----------------------------------
-    - echo "Documentation generated successfully!"
-
-    - ls -lah docs/
-    # 6. Commit generated documentation
-    - name: Commit documentation
-      run: |
-        git config user.name "github-actions[bot]"
-        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-        git add docs
-
-        if git diff --cached --quiet; then
-            echo "No documentation changes."
-        else
-          git commit -m "Update VIVO ontology documentation"
-          git push
-        fi
-  artifacts:
+on:
+  push:
+    branches:
+      - main
     paths:
-      - docs
+      - vivo.owl
+      - .github/workflows/ontology-docs.yml
+
+  workflow_dispatch:
+
+jobs:
+  widoco:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Prepare documentation directory
+      - name: Prepare docs directory
+        run: |
+          rm -rf docs
+          mkdir -p docs
+
+      # 3. Generate documentation using WIDOCO
+      - name: Run WIDOCO
+        run: |
+          docker run \
+            --name widoco \
+            --entrypoint /bin/sh \
+            -e JAVA_TOOL_OPTIONS="-Xmx6G -Djava.io.tmpdir=/tmp" \
+            -v "$PWD/vivo.owl:/input/vivo.owl:ro" \
+            ghcr.io/dgarijo/widoco:latest \
+            -c "
+              mkdir -p /opt/widoco/output/resources &&
+              widoco \
+                -ontFile /input/vivo.owl \
+                -outFolder /opt/widoco/output \
+                -lang en \
+                -rewriteAll \
+                -webVowl \
+                -noPlaceHolderText \
+                -uniteSections
+            "
+
+          docker cp widoco:/opt/widoco/output/. docs/
+
+          docker rm widoco
+
+      # 4. Prepare GitHub Pages
+      - name: Prepare GitHub Pages
+        run: |
+          touch docs/.nojekyll
+          ls -lah docs/
+
+      # 5. Commit generated documentation
+      - name: Commit documentation
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add docs
+
+          if git diff --cached --quiet; then
+            echo "No documentation changes."
+          else
+            git commit -m "Update VIVO ontology documentation"
+            git push
+          fi
