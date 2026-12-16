@@ -36,10 +36,10 @@ jobs:
             -v "$PWD/vivo.owl:/input/vivo.owl:ro" \
             ghcr.io/dgarijo/widoco:latest \
             -c "
-              mkdir -p /opt/widoco/output/resources &&
+              mkdir -p /tmp/widoco/output/resources &&
               widoco \
                 -ontFile /input/vivo.owl \
-                -outFolder /opt/widoco/output \
+                -outFolder /tmp/widoco/output \
                 -lang en \
                 -rewriteAll \
                 -webVowl \
@@ -47,7 +47,7 @@ jobs:
                 -uniteSections
             "
 
-          docker cp widoco_single:/opt/widoco/output/index-en.html docs/index.html
+          docker cp widoco_single:/tmp/widoco/output/index-en.html docs/index.html
           docker rm widoco_single
 
       - name: Disable Jekyll for GitHub Pages
