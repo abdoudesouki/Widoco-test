@@ -1,0 +1,78 @@
+image: ruby:3.2-bookworm
+
+stages:
+  - deploy
+
+variables:
+  WIDOCO_VERSION: "1.4.25"
+  DIR: "temporary-widoco-dir"
+
+pages:
+  stage: deploy
+
+  rules:
+    # Automatically regenerate documentation when the ontology changes
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - vivo.owl
+        - .gitlab-ci.yml
+
+    # Allow manually triggered pipelines
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'
+
+    - when: never
+
+  script:
+    # ----------------------------------
+    # 1. Prepare environment
+    # ----------------------------------
+    - echo "Preparing WIDOCO environment..."
+
+    - rm -rf public "$DIR"
+    - mkdir -p public "$DIR"
+
+    - apt-get update
+    - apt-get install -y --no-install-recommends default-jdk wget
+
+    # ----------------------------------
+    # 2. Download WIDOCO
+    # ----------------------------------
+    - echo "Downloading WIDOCO $WIDOCO_VERSION..."
+
+    - wget https://github.com/dgarijo/Widoco/releases/download/v$WIDOCO_VERSION/widoco-$WIDOCO_VERSION-jar-with-dependencies_JDK-11.jar -O widoco.jar
+
+    # ----------------------------------
+    # 3. Generate ontology documentation
+    # ----------------------------------
+    - echo "Generating VIVO ontology documentation..."
+
+    - java -Xmx6G -Djava.io.tmpdir=/tmp -jar widoco.jar
+      -ontFile vivo.owl
+      -outFolder "$DIR"
+      -lang en
+      -rewriteAll
+      -webVowl
+      -noPlaceHolderText
+      -uniteSections
+
+    # ----------------------------------
+    # 4. Prepare GitLab Pages
+    # ----------------------------------
+    - echo "Preparing GitLab Pages..."
+
+    - cp -r "$DIR"/* public/
+
+    - mv public/index-en.html public/index.html
+
+    - touch public/.nojekyll
+
+    # ----------------------------------
+    # 5. Display generated files
+    # ----------------------------------
+    - echo "Documentation generated successfully!"
+
+    - ls -lah public/
+
+  artifacts:
+    paths:
+      - public
