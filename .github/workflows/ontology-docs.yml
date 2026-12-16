@@ -26,7 +26,8 @@ jobs:
       - name: Prepare docs directory
         run: |
           rm -rf docs
-          mkdir -p docs
+          mkdir -p docs/resources
+          chmod -R 777 docs
 
       # 3. Generate ontology documentation using WIDOCO
       - name: Run WIDOCO
