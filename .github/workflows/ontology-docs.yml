@@ -28,8 +28,8 @@ pages:
     # ----------------------------------
     - echo "Preparing WIDOCO environment..."
 
-    - rm -rf public "$DIR"
-    - mkdir -p public "$DIR"
+    - rm -rf docs "$DIR"
+    - mkdir -p docs "$DIR"
 
     - apt-get update
     - apt-get install -y --no-install-recommends default-jdk wget
@@ -60,18 +60,18 @@ pages:
     # ----------------------------------
     - echo "Preparing GitLab Pages..."
 
-    - cp -r "$DIR"/* public/
+    - cp -r "$DIR"/* docs/
 
-    - mv public/index-en.html public/index.html
+    - mv docs/index-en.html docs/index.html
 
-    - touch public/.nojekyll
+    - touch docs/.nojekyll
 
     # ----------------------------------
     # 5. Display generated files
     # ----------------------------------
     - echo "Documentation generated successfully!"
 
-    - ls -lah public/
+    - ls -lah docs/
     # 6. Commit generated documentation
     - name: Commit documentation
       run: |
@@ -88,4 +88,4 @@ pages:
         fi
   artifacts:
     paths:
-      - public
+      - docs
